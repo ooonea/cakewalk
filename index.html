@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The estimator was lying: notes from forking cake-autorate</title>
+<meta name="description" content="Measuring three failure modes of CAKE's autorate-ingress estimator on a Starlink link, fixing one of them in the kernel, and why cakewalk is a fork.">
+<style>
+:root {
+  --bg: #fdfcf9; --fg: #2a2a28; --muted: #6b6b66; --accent: #9a4a1e;
+  --rule: #e4e1d8; --code-bg: #f2efe8; --win: #1e6b3a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191917; --fg: #d8d5cc; --muted: #8f8c83; --accent: #d98a52;
+    --rule: #33322e; --code-bg: #23221f; --win: #7dc98f;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 17px/1.65 Georgia, "Times New Roman", serif;
+}
+main { max-width: 41em; margin: 0 auto; padding: 3.5rem 1.25rem 5rem; }
+h1 { font-size: 1.9em; line-height: 1.2; margin: 0 0 .3em; letter-spacing: -.01em; }
+h2 { font-size: 1.25em; margin: 2.2em 0 .6em; }
+.meta { color: var(--muted); font-size: .85em; margin-bottom: 2.5em;
+  font-family: system-ui, sans-serif; }
+p { margin: 0 0 1.1em; }
+a { color: var(--accent); }
+strong { color: inherit; }
+em { font-style: italic; }
+code {
+  font: .82em/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  background: var(--code-bg); padding: .12em .35em; border-radius: 4px;
+}
+ul { padding-left: 1.3em; margin: 0 0 1.1em; }
+li { margin-bottom: .7em; }
+.tablewrap { overflow-x: auto; margin: 1.4em 0; }
+table {
+  border-collapse: collapse; width: 100%; font-family: system-ui, sans-serif;
+  font-size: .82em; line-height: 1.45;
+}
+th, td { text-align: left; padding: .5em .8em; border-bottom: 1px solid var(--rule); }
+th { color: var(--muted); font-weight: 600; }
+tr.win td { color: var(--win); font-weight: 700; }
+footer {
+  margin-top: 4em; padding-top: 1.2em; border-top: 1px solid var(--rule);
+  color: var(--muted); font-size: .82em; font-family: system-ui, sans-serif;
+}
+</style>
+</head>
+<body>
+<main>
+<h1>The estimator was lying</h1>
+<p class="meta">Notes from forking cake-autorate · Giuseppe Piscitelli · August 2026</p>
+
+<p>A shaper is only as good as its capacity estimate. For months I ran
+<a href="https://github.com/lynxthecat/cake-autorate">cake-autorate</a> on a
+Starlink link and kept arriving at the same boring, correct answer: a static
+download cap, because no adaptive scheme I could measure ever cleared the
+only bar that matters for production — never worse than the static cap.
+Nothing I could feed a shaper — RTT probes, the dish API, throughput —
+tracks Starlink's downlink queue closely enough to drive one. I wrote fixes
+along the way; upstream merged seventeen of them. The static cap stayed.</p>
+
+<p>This week I stopped tuning userspace and went into the kernel.</p>
+
+<h2>Three ways to be wrong</h2>
+
+<p>CAKE has a built-in <code>autorate-ingress</code> mode: an EWMA over
+per-window arrival rates, asymmetric by design — climbs fast (shift 2),
+decays slow (shift 8). Patched into a NixOS router kernel behind two module
+parameters it could be reconfigured live, so a Sunday-night session and a
+Monday afternoon were enough to walk the whole failure space, one shift
+pair at a time:</p>
+
+<ul>
+<li><strong>Stock asymmetry pins.</strong> Against a cell delivering
+133–298 Mbit/s, the peak-tracking estimate read 483 and 414. The shaper it
+drives is simply out of the path.</li>
+<li><strong>Inverting it (fast down, slow up) death-spirals.</strong> At
+<em>idle</em>: within a couple of minutes of flipping the knobs — before
+the measurement window even started — background chatter had dragged the
+estimate from the ~280 Mbit/s seed to under 200 kbit/s, and it bottomed out
+around 26 kbit/s. The up leg could never climb back, because the shaper
+itself was now throttling the evidence. The WAN was effectively dead — LAN
+untouched — until a reboot into the static config, which is why the
+experiment was volatile by design and every later arm ran with a dead-man
+restore timer on the router itself.</li>
+<li><strong>Fast down with the fast up intact survives, but
+starves.</strong> Forty seconds of idle dug the estimate down to
+1.6 Mbit/s; the next transfer spent its first ~50 seconds stuck under
+10 Mbit/s climbing out of the hole, dragging the whole 75-second window
+down to a 19 Mbit/s average.</li>
+</ul>
+
+<p>Two of the three are the same bug: <strong>an idle window measures
+demand, not capacity</strong>, and feeding it to the estimator is a
+category error. The third is that bug's mirror — a decay so slow that no
+window, idle or loaded, ever retires a stale peak. The knob pair only lets
+you choose which way to be wrong.</p>
+
+<h2>The fix: refuse to learn from silence</h2>
+
+<p>So the fourth kernel patch adds a <em>demand floor</em>: below a
+configurable arrival rate, a window is not allowed to decay the estimate.
+Rises always pass — an arrival rate above the estimate proves capacity no
+matter what demand was, and it is the only way back up from a low estimate.
+(The first draft gated both directions; a review pass caught that a
+bidirectional gate is an absorbing state before the patch was ever built.
+Review the things you are sure about.)</p>
+
+<p>Twenty-odd lines, two more module parameters, inert by default. And the
+floor is only half the fix: paired with upstream's slow decay it freezes
+idle exactly as designed and <em>still</em> pins to the ceiling. The floor
+cures the idle bug; a faster decay cures the pinning; you need both.</p>
+
+<h2>The numbers</h2>
+
+<p>Five ~3-minute windows back to back on the Monday evening (about 24
+minutes end to end), cell well below the 300 Mbit/s cap and drifting upward
+through the session — 82 → 122 Mbit/s across the two static brackets, which
+is exactly why there is an A bracket on both ends. Loads: iperf3 + 1 Hz
+ping + HTTPS probes per address family, estimator sampled every 2 s.</p>
+
+<div class="tablewrap">
+<table>
+<tr><th>window</th><th>estimator</th><th>v4 goodput / loaded p99</th><th>v6 goodput / loaded p99</th></tr>
+<tr><td>A — static cap</td><td>off</td><td>82 / 68.2</td><td>74 / 74.7</td></tr>
+<tr><td>B — stock behaviour</td><td>on, no floor</td><td>93 / 172.8</td><td>89 / 95.4</td></tr>
+<tr class="win"><td>B — floor + fast down</td><td>on</td><td>105 / 63.7</td><td>75 / 155.8</td></tr>
+<tr><td>B — floor + slow down</td><td>on</td><td>100 / 116.7</td><td>96 / 184.1</td></tr>
+<tr><td>A — static cap</td><td>off</td><td>122 / 75.9</td><td>102 / 85.9</td></tr>
+</table>
+</div>
+
+<p>The control arm reproduced stock exactly: decay at idle, an estimate
+swinging 89–300 Mbit/s against a cell delivering about 90. The floor froze
+the estimate flat through every idle phase — parked at the seed, wide open,
+which is the point: an idle link needs no shaper. And the candidate — floor
+plus fast decay — converged from the seed onto the cell's actual delivery
+and produced the lowest loaded tail we have ever measured on this link, the
+first window to beat the standing p99-75 benchmark at a goodput worth
+having: <strong>p99 63.7 ms at 105 Mbit/s</strong>, better than both static
+brackets on every latency percentile, at a goodput between them.</p>
+
+<p>Honesty requires the other half. Of the four candidate family-windows
+(two variants × IPv4/IPv6, control excluded), exactly one beat static — and
+it is the one that only had to converge <em>down</em> onto the cell. Every
+leg that had to climb lost: on the candidate's IPv6 window the estimate
+started where the IPv4 leg had converged (~90 Mbit/s) while the cell had
+moved past 100, CAKE bound below capacity, and the tail paid — p99 156
+against 75–86 for the static brackets. <strong>Production stays on the
+static cap.</strong> What changed is the nature of the residual defect: it
+is now convergence lag, not blindness — and lag has known engineering
+levers (a shaping margin above the estimate; a binding-aware up leg).</p>
+
+<h2>Why a fork</h2>
+
+<p>Upstream and I disagreed about how AI-assisted work should be reviewed;
+I closed my open PRs and continued where the review I need actually
+happens. <a href="https://codeberg.org/ooonea/cakewalk">cakewalk</a>
+(mirrored <a href="https://github.com/ooonea/cakewalk">on GitHub</a>) is a
+GPL-2.0 fork with the full history, the fixes that never landed upstream,
+and adversarial review built into the process — it caught the absorbing
+state above before the build, and it landed an improvement to one of my own
+fixes that came from the maintainer who had just closed it, credited in the
+commit message. The code is GPL. Take whichever half you find useful.</p>
+
+<footer>
+<p><a href="https://codeberg.org/ooonea/cakewalk">codeberg.org/ooonea/cakewalk</a> ·
+<a href="https://github.com/ooonea/cakewalk">github.com/ooonea/cakewalk</a> ·
+GPL-2.0</p>
+</footer>
+</main>
+</body>
+</html>
