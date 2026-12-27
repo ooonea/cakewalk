@@ -8,8 +8,8 @@ no interest in these scripts.
 
 Run `maint/check.sh` from any directory to check every shell script with its
 declared interpreter, run ShellCheck, and execute the regression suite. The
-Woodpecker workflow calls the same entrypoint; the Codeberg repository must be
-enabled once in Woodpecker before hosted runs begin.
+Woodpecker workflow calls the same entrypoint. Hosted runs require a
+Woodpecker instance configured for the GitHub repository.
 
 On NixOS, run it without installing anything globally:
 

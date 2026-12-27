@@ -6,12 +6,16 @@ measurements. See the main [README](./README.md) page for more details
 of the algorithm. This fork preserves the original cake-autorate paths and
 configuration names for compatibility.
 
-The canonical source is [ooonea/cakewalk on Codeberg](https://codeberg.org/ooonea/cakewalk).
+The canonical source is [ooonea/cakewalk on GitHub](https://github.com/ooonea/cakewalk).
 The installer follows `main` by default, resolves its current commit through
-the Codeberg API, downloads that exact archive, and records the version and
+the GitHub API, downloads that exact archive, and records the version and
 commit in `version.txt`. Set `CAKE_AUTORATE_COMMIT` to a reviewed 40-character
 commit ID for a reproducible install, or `CAKE_AUTORATE_BRANCH` to test another
 branch.
+
+Download a fresh copy of `setup.sh` when upgrading. The installer hands off
+to the script in the selected commit if it differs from the local copy.
+Older commits may still require the previous host.
 
 ## Installation Steps (OpenWrt)
 
@@ -54,7 +58,7 @@ required tools. To use it:
   below. The commands retrieve the current version from this repo:
 
   ```bash
-  wget -O /tmp/cakewalk-setup.sh https://codeberg.org/ooonea/cakewalk/raw/branch/main/setup.sh
+  wget -O /tmp/cakewalk-setup.sh https://raw.githubusercontent.com/ooonea/cakewalk/main/setup.sh
   sh /tmp/cakewalk-setup.sh
   ```
 
@@ -84,7 +88,7 @@ required tools. To use it:
   below. The commands retrieve the current version from this repo:
 
   ```bash
-  wget -O /tmp/cakewalk-setup.sh https://codeberg.org/ooonea/cakewalk/raw/branch/main/setup.sh
+  wget -O /tmp/cakewalk-setup.sh https://raw.githubusercontent.com/ooonea/cakewalk/main/setup.sh
   sh /tmp/cakewalk-setup.sh
   ```
 

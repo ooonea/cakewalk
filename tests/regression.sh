@@ -1126,17 +1126,18 @@ test_install_lifecycle_safety()
 test_installer_uses_canonical_source()
 {
 	grep -Fq 'REPOSITORY="${CAKE_AUTORATE_REPO:-${1-ooonea/cakewalk}}"' "${repo_dir}/setup.sh" || fail "installer default repository is not cakewalk"
-	grep -Fq 'https://codeberg.org/${REPOSITORY}/archive' "${repo_dir}/setup.sh" || fail "installer archive source is not Codeberg"
-	grep -Fq 'jsonfilter -e @.commit.id' "${repo_dir}/setup.sh" || fail "installer does not parse the Codeberg branch response"
+	grep -Fq 'https://github.com/${REPOSITORY}/archive' "${repo_dir}/setup.sh" || fail "installer archive source is not GitHub"
+	grep -Fq 'https://api.github.com/repos/${REPOSITORY}/branches/${BRANCH}' "${repo_dir}/setup.sh" || fail "installer does not use the GitHub branches API"
+	grep -Fq 'jsonfilter -e @.commit.sha' "${repo_dir}/setup.sh" || fail "installer does not parse the GitHub branch response"
 	grep -Fq 'CAKE_AUTORATE_COMMIT' "${repo_dir}/setup.sh" || fail "installer has no exact commit pin"
-	! grep -Fq 'codeload.github.com' "${repo_dir}/setup.sh" || fail "installer still downloads from GitHub"
+	grep -Fq 'download_url "${SRC_DIR}/${commit}.tar.gz"' "${repo_dir}/setup.sh" || fail "installer does not download the pinned GitHub archive"
 
 	ok "installer canonical source and commit pin"
 }
 
 test_installation_documentation_matches_runtime()
 {
-	grep -Fq 'https://codeberg.org/ooonea/cakewalk/raw/branch/main/setup.sh' "${repo_dir}/INSTALLATION.md" || fail "installation guide does not fetch cakewalk"
+	grep -Fq 'https://raw.githubusercontent.com/ooonea/cakewalk/main/setup.sh' "${repo_dir}/INSTALLATION.md" || fail "installation guide does not fetch cakewalk"
 	grep -Fq 'Bash 5.0 or newer' "${repo_dir}/INSTALLATION.md" || fail "generic-Linux Bash requirement is stale"
 	grep -Fq 'opkg install coreutils-mktemp jsonfilter bash flock fping' "${repo_dir}/INSTALLATION.md" || fail "Entware flock package is undocumented"
 	grep -Fq 'unmarked or' "${repo_dir}/INSTALLATION.md" || fail "SQM ownership boundary is undocumented"

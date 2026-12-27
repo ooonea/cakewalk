@@ -2,7 +2,7 @@
 
 # Installation script for cake-autorate
 #
-# See https://codeberg.org/ooonea/cakewalk for more details
+# See https://github.com/ooonea/cakewalk for more details
 
 # Tries curl first, then falls back to wget.
 # This is so that users can specify proxy settings via
@@ -51,12 +51,12 @@ main() {
 	DEPENDENCIES="jsonfilter tar grep cmp mktemp bash flock"
 
 	# Set up remote locations and branch. The repository override remains useful
-	# for testing another compatible Codeberg repository.
+	# for testing another compatible GitHub repository.
 	BRANCH="${CAKE_AUTORATE_BRANCH:-${2-main}}"
 	REPOSITORY="${CAKE_AUTORATE_REPO:-${1-ooonea/cakewalk}}"
-	SRC_DIR="https://codeberg.org/${REPOSITORY}/archive"
-	API_URL="https://codeberg.org/api/v1/repos/${REPOSITORY}/branches/${BRANCH}"
-	DOC_URL="https://codeberg.org/${REPOSITORY}/src/branch/${BRANCH}/INSTALLATION.md"
+	SRC_DIR="https://github.com/${REPOSITORY}/archive"
+	API_URL="https://api.github.com/repos/${REPOSITORY}/branches/${BRANCH}"
+	DOC_URL="https://github.com/${REPOSITORY}/blob/${BRANCH}/INSTALLATION.md"
 
 	# Set SCRIPT_PREFIX and CONFIG_PREFIX
 	SCRIPT_PREFIX=${CAKE_AUTORATE_SCRIPT_PREFIX:-}
@@ -155,7 +155,7 @@ main() {
 	then
 		commit="${CAKE_AUTORATE_COMMIT}"
 	else
-		commit=$(download_url "${API_URL}" | jsonfilter -e @.commit.id)
+		commit=$(download_url "${API_URL}" | jsonfilter -e @.commit.sha)
 	fi
 	if [ -z "${commit:-}" ];
 	then

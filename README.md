@@ -8,6 +8,9 @@ fixes and hardening that never landed upstream — see [FORK.md](FORK.md).
 Credit for the original design belongs to lynxthecat, rany2 and the
 cake-autorate contributors.
 
+The [launch post](https://github.com/ooonea/cakewalk/blob/pages/index.html)
+is preserved as HTML on the `pages` branch.
+
 The original documentation follows, adapted where cakewalk differs.
 
 ---
@@ -45,8 +48,8 @@ appears here; it is not guaranteed to be stable.
 
 The current development snapshot is
 <span id="version">3.5.0-cakewalk.1</span>. There is no stable
-cakewalk release yet; production installs should pin the exact Codeberg
-commit recorded by the installer in `version.txt`.
+cakewalk release yet. For production installs, pin the exact GitHub commit
+recorded by the installer in `version.txt`.
 
 Feedback on the original cake-autorate design can be posted on its
 official OpenWrt thread

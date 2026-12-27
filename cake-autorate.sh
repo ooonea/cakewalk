@@ -9,8 +9,8 @@
 
 # each cake-autorate instance must be configured using a corresponding config file
 
-# Project homepage: https://codeberg.org/ooonea/cakewalk
-# Licence details:  https://codeberg.org/ooonea/cakewalk/src/branch/main/LICENCE.md
+# Project homepage: https://github.com/ooonea/cakewalk
+# Licence details:  https://github.com/ooonea/cakewalk/blob/main/LICENCE.md
 
 # Author and maintainer: lynxthecat
 # Contributors:  rany2; moeller0; richb-hanover

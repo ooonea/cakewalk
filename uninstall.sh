@@ -2,7 +2,7 @@
 
 # Uninstall script for cake-autorate
 #
-# See https://codeberg.org/ooonea/cakewalk for more details
+# See https://github.com/ooonea/cakewalk for more details
 
 # This needs to be encapsulated into a function so that we are sure that
 # sh reads all the contents of the shell file before we potentially erase it.

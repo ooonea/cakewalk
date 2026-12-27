@@ -9,8 +9,8 @@ more about cake-autorate. This is the history of changes.
 
 ## Unreleased — Version 3.5.0-cakewalk.1
 
-- Establish Codeberg `ooonea/cakewalk` as the canonical install source and
-  support exact commit pins.
+- Move the installer from Codeberg to GitHub (`ooonea/cakewalk`) and keep
+  support for exact commit pins.
 - Harden instance cleanup, process supervision, pinger identity, timing,
   configuration bounds, logging, and counter recovery.
 - Preserve pinger outage recovery, sub-50 ms log buffering, and PTM framing.
